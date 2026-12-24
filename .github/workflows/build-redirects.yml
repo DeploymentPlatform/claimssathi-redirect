@@ -1,0 +1,41 @@
+name: Build redirect pages
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make one redirect page for each old page
+        run: |
+          NEW='https://claimssaathi.com'
+          # Tags are written with [ ] here. The tr command turns them into HTML tags.
+          page() {
+            printf '%s\n' '[!doctype html]' '[html lang="en"]' '[head]' '[meta charset="utf-8"]' \
+              '[title]Claims Saathi has moved[/title]' "$1" '[/head]' \
+              "[body][p]Claims Saathi has moved to [a href=\"$2\"]claimssaathi.com[/a].[/p][/body]" '[/html]' | tr '[]' '<>'
+          }
+          redirect() {
+            page "[link rel=\"canonical\" href=\"$NEW/$2\"]
+          [script]location.replace('$NEW/$2'+location.search+location.hash)[/script]
+          [meta http-equiv=\"refresh\" content=\"0; url=$NEW/$2\"]" "$NEW/$2" > "$1"
+          }
+          redirect index.html ''
+          for p in about how-it-works services health-claims motor-claims life-claims \
+            personal-accident-claims travel-claims property-fire-claims corporate-group-claims \
+            pre-authorization-support reimbursement-support documentation-followup \
+            claim-report-assistance for-individuals for-hospitals for-insurers for-tpas \
+            for-surveyors for-document-partners ecosystem resources \
+            claim-documentation-checklist health-insurance-claim-guide \
+            motor-insurance-claim-guide faqs contact legal; do
+            redirect "$p.html" "$p.html"
+          done
+          page "[script]location.replace('$NEW'+location.pathname+location.search+location.hash)[/script]" "$NEW/" > 404.html
+          touch .nojekyll
+          echo "Pages made: $(ls *.html | wc -l)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Add redirect pages to claimssaathi.com'
+          git push
